@@ -1,0 +1,139 @@
+from behave import given, when, then
+from base_page import BasePage
+from selenium.webdriver.common.by import By
+import time
+
+@given('navego a la sección de playlists')
+def step_navigate_to_playlists(context):
+    context.base_page.navigate_to(f"{context.base_url}/playlists")
+
+@given('tengo una playlist existente llamada "{playlist_name}"')
+def step_have_existing_playlist(context, playlist_name):
+    # Crear playlist si no existe
+    context.execute_steps(f'''
+        Given navego a la sección de playlists
+        When creo una nueva playlist llamada "{playlist_name}"
+    ''')
+
+@given('tengo una playlist llamada "{playlist_name}"')
+def step_have_playlist(context, playlist_name):
+    context.playlist_name = playlist_name
+
+# STEP CORREGIDO - nombre más específico
+@given('tengo la playlist "{playlist_name}" que contiene la canción "{song_name}"')
+def step_playlist_with_song(context, playlist_name, song_name):
+    context.execute_steps(f'''
+        Given tengo una playlist llamada "{playlist_name}"
+        And existe la canción "{song_name}" en el catálogo
+        When agrego la canción "{song_name}" a la playlist "{playlist_name}"
+    ''')
+
+@given('existe una playlist de otro usuario llamada "{playlist_name}"')
+def step_other_user_playlist_exists(context, playlist_name):
+    # Asumimos que existe una playlist de otro usuario
+    context.other_user_playlist = playlist_name
+
+@when('creo una nueva playlist llamada "{playlist_name}"')
+def step_create_playlist(context, playlist_name):
+    context.base_page.click_element((By.ID, "createPlaylistBtn"))
+    context.base_page.enter_text((By.ID, "playlistName"), playlist_name)
+    context.base_page.click_element((By.ID, "confirmCreatePlaylistBtn"))
+    time.sleep(1)
+
+@when('intento crear otra playlist llamada "{playlist_name}"')
+def step_try_create_duplicate_playlist(context, playlist_name):
+    context.execute_steps(f'''
+        When creo una nueva playlist llamada "{playlist_name}"
+    ''')
+
+@when('agrego la canción "{song_name}" a la playlist "{playlist_name}"')
+def step_add_song_to_playlist(context, song_name, playlist_name):
+    # Buscar canción y agregar a playlist
+    add_button = context.base_page.find_element(
+        (By.XPATH, f"//div[contains(text(), '{song_name}')]/..//button[contains(@class, 'add-to-playlist')]")
+    )
+    add_button.click()
+    
+    # Seleccionar playlist
+    playlist_option = context.base_page.find_element(
+        (By.XPATH, f"//div[contains(text(), '{playlist_name}')]")
+    )
+    playlist_option.click()
+    time.sleep(1)
+
+@when('elimino la canción "{song_name}" de la playlist "{playlist_name}"')
+def step_remove_song_from_playlist(context, song_name, playlist_name):
+    # Navegar a la playlist
+    context.base_page.click_element(
+        (By.XPATH, f"//div[contains(text(), '{playlist_name}')]")
+    )
+    
+    # Eliminar canción
+    remove_btn = context.base_page.find_element(
+        (By.XPATH, f"//div[contains(text(), '{song_name}')]/..//button[contains(@class, 'remove-from-playlist')]")
+    )
+    remove_btn.click()
+    time.sleep(1)
+
+@when('cambio el nombre de la playlist a "{new_name}"')
+def step_rename_playlist(context, new_name):
+    context.base_page.click_element(
+        (By.XPATH, f"//div[contains(text(), '{context.playlist_name}')]/..//button[contains(@class, 'edit-playlist')]")
+    )
+    context.base_page.enter_text((By.ID, "editPlaylistName"), new_name)
+    context.base_page.click_element((By.ID, "savePlaylistNameBtn"))
+    context.playlist_name = new_name
+
+@when('intento eliminar la playlist "{playlist_name}"')
+def step_try_delete_other_playlist(context, playlist_name):
+    delete_btn = context.base_page.find_element(
+        (By.XPATH, f"//div[contains(text(), '{playlist_name}')]/..//button[contains(@class, 'delete-playlist')]")
+    )
+    delete_btn.click()
+
+@then('debo ver la playlist "{playlist_name}" en mi lista')
+def step_verify_playlist_in_list(context, playlist_name):
+    assert context.base_page.is_element_visible(
+        (By.XPATH, f"//div[contains(text(), '{playlist_name}')]")
+    )
+
+@then('la playlist debe estar vacía')
+def step_verify_playlist_empty(context):
+    empty_message = context.base_page.find_element((By.CLASS_NAME, "empty-playlist-message"))
+    assert "vacía" in empty_message.text.lower()
+
+@then('la playlist "{playlist_name}" debe contener la canción "{song_name}"')
+def step_verify_song_in_playlist(context, playlist_name, song_name):
+    context.base_page.click_element(
+        (By.XPATH, f"//div[contains(text(), '{playlist_name}')]")
+    )
+    assert context.base_page.is_element_visible(
+        (By.XPATH, f"//div[contains(text(), '{song_name}')]")
+    )
+
+@then('la playlist "{playlist_name}" no debe contener "{song_name}"')
+def step_verify_song_not_in_playlist(context, playlist_name, song_name):
+    context.base_page.click_element(
+        (By.XPATH, f"//div[contains(text(), '{playlist_name}')]")
+    )
+    assert not context.base_page.is_element_visible(
+        (By.XPATH, f"//div[contains(text(), '{song_name}')]")
+    )
+
+@then('debo ver la playlist con el nuevo nombre "{new_name}"')
+def step_verify_playlist_renamed(context, new_name):
+    assert context.base_page.is_element_visible(
+        (By.XPATH, f"//div[contains(text(), '{new_name}')]")
+    )
+
+@then('el nombre anterior "{old_name}" no debe existir')
+def step_verify_old_name_gone(context, old_name):
+    assert not context.base_page.is_element_visible(
+        (By.XPATH, f"//div[contains(text(), '{old_name}')]")
+    )
+
+@then('la playlist "{playlist_name}" no debe ser eliminada')
+def step_verify_playlist_not_deleted(context, playlist_name):
+    assert context.base_page.is_element_visible(
+        (By.XPATH, f"//div[contains(text(), '{playlist_name}')]")
+    )

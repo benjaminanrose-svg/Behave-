@@ -1,0 +1,94 @@
+from behave import given, when, then
+from base_page import BasePage
+from selenium.webdriver.common.by import By
+import time
+
+@given('navego a la sección de administración')
+def step_navigate_to_admin(context):
+    context.base_page.navigate_to(f"{context.base_url}/admin")
+
+@given('navego al catálogo de canciones')
+def step_navigate_to_catalog(context):
+    context.base_page.navigate_to(f"{context.base_url}/catalog")
+
+@given('existe una canción "{song_name}"')
+def step_song_exists(context, song_name):
+    # Asumimos que la canción ya existe en el sistema
+    context.song_name = song_name
+
+@when('creo una nueva canción con título "{title}"')
+def step_create_song_with_title(context, title):
+    context.base_page.click_element((By.ID, "addSongBtn"))
+    context.base_page.enter_text((By.ID, "songTitle"), title)
+
+@when('agrego artista "{artist}"')
+def step_add_artist(context, artist):
+    context.base_page.enter_text((By.ID, "songArtist"), artist)
+
+@when('agrego género "{genre}"')
+def step_add_genre(context, genre):
+    context.base_page.enter_text((By.ID, "songGenre"), genre)
+
+@when('subo archivo de audio "{filename}"')
+def step_upload_audio(context, filename):
+    upload_input = context.base_page.find_element((By.ID, "audioUpload"))
+    upload_input.send_keys(f"test_files/{filename}")
+
+@when('guardo la canción')
+def step_save_song(context):
+    context.base_page.click_element((By.ID, "saveSongBtn"))
+
+@when('intento crear una canción sin título')
+def step_create_song_without_title(context):
+    context.base_page.click_element((By.ID, "addSongBtn"))
+    # No ingresamos título
+
+@when('edito la canción "{song_name}"')
+def step_edit_song(context, song_name):
+    # Buscar y hacer click en editar para la canción específica
+    edit_btn = context.base_page.find_element(
+        (By.XPATH, f"//div[contains(text(), '{song_name}')]/..//button[contains(@class, 'edit')]")
+    )
+    edit_btn.click()
+
+@when('cambio el título a "{new_title}"')
+def step_change_title(context, new_title):
+    context.base_page.enter_text((By.ID, "songTitle"), new_title)
+
+@when('elimino la canción "{song_name}"')
+def step_delete_song(context, song_name):
+    delete_btn = context.base_page.find_element(
+        (By.XPATH, f"//div[contains(text(), '{song_name}')]/..//button[contains(@class, 'delete')]")
+    )
+    delete_btn.click()
+
+@when('confirmo la eliminación')
+def step_confirm_deletion(context):
+    context.base_page.click_element((By.ID, "confirmDeleteBtn"))
+
+@then('debo ver la canción en el listado del catálogo')
+def step_verify_song_in_list(context):
+    assert context.base_page.is_element_visible(
+        (By.XPATH, "//div[contains(text(), 'Nueva Canción')]")
+    )
+
+@then('debo ver controles de paginación')
+def step_verify_pagination_controls(context):
+    assert context.base_page.is_element_visible((By.CLASS_NAME, "pagination"))
+
+@then('cada canción debe mostrar título y artista')
+def step_verify_song_info_displayed(context):
+    songs = context.driver.find_elements(By.CLASS_NAME, "song-item")
+    for song in songs[:3]:  # Verificar primeras 3 canciones
+        assert song.find_element(By.CLASS_NAME, "song-title"), "Falta título"
+        assert song.find_element(By.CLASS_NAME, "song-artist"), "Falta artista"
+
+@then('no debo ver botones de editar canciones')
+def step_verify_no_edit_buttons(context):
+    edit_buttons = context.driver.find_elements(By.CSS_SELECTOR, "button.edit-btn")
+    assert len(edit_buttons) == 0, "Usuario normal no debería ver botones de editar"
+
+@then('no debo ver botones de eliminar canciones')
+def step_verify_no_delete_buttons(context):
+    delete_buttons = context.driver.find_elements(By.CSS_SELECTOR, "button.delete-btn")
+    assert len(delete_buttons) == 0, "Usuario normal no debería ver botones de eliminar"
